@@ -188,7 +188,7 @@ cv::Mat run_inference_on_device(
     for (auto &t : tiles)
         outputs.push_back(infer_single_tile(t, network.network_group));
 
-    cv::Mat merged = reconstruct_from_four(outputs, input_bgr);
+    cv::Mat merged = reconstruct_from_four(outputs, input);
 
     // ===== 3. 输出后处理：resize 到指定宽高 =====
     if (merged.cols != output_width || merged.rows != output_height) {
