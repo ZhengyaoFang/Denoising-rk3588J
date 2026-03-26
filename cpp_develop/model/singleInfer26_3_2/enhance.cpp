@@ -189,7 +189,7 @@ cv::Mat run_inference_on_device(
         outputs.push_back(infer_single_tile(t, network.network_group));
 
     // ===== 3. 拼接结果（使用原始输入图像作为基础）=====
-    cv::Mat merged = reconstruct_from_four(outputs, input_bgr);
+    cv::Mat merged = reconstruct_from_four(outputs, input);
 
     // ===== 4. 输出后处理：resize 到指定宽高 =====
     cv::Mat final_result;
