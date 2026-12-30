@@ -33,7 +33,9 @@ static cv::Mat preprocess_crop(const cv::Mat &crop_bgr)
     return crop_float;
 }
 
-static cv::Mat postprocess_infer_result(const std::vector<uint8_t> &raw, int h, int w, int c)
+// 模型输出是量化后的 uint8，需按 (q - zp) * scale 还原到 [0,1] 再映射到 0~255，否则画面发灰
+static cv::Mat postprocess_infer_result(const std::vector<uint8_t> &raw, int h, int w, int c,
+                                        float qp_scale, float qp_zp)
 {
     if (c != 3) {
         throw std::runtime_error("Only 3-channel output is supported");
@@ -41,7 +43,10 @@ static cv::Mat postprocess_infer_result(const std::vector<uint8_t> &raw, int h, 
     cv::Mat rgb(h, w, CV_8UC3, const_cast<uint8_t*>(raw.data()));
     cv::Mat bgr;
     cv::cvtColor(rgb, bgr, cv::COLOR_RGB2BGR);
-    return bgr.clone();
+    const double gain = qp_scale * 255.0;
+    cv::Mat out;
+    bgr.convertTo(out, CV_8U, gain, -qp_zp * gain); // 自动截断到 0~255
+    return out;
 }
 
 static std::vector<cv::Mat> get_four_corner_crops(const cv::Mat &image_bgr)
@@ -115,7 +120,8 @@ static cv::Mat infer_single_tile(const cv::Mat &tile_bgr, const std::shared_ptr<
     const int out_h = out_info.shape.height;
     const int out_w = out_info.shape.width;
     const int out_c = out_info.shape.features;
-    return postprocess_infer_result(output_data[first_output.name()], out_h, out_w, out_c);
+    return postprocess_infer_result(output_data[first_output.name()], out_h, out_w, out_c,
+                                    out_info.quant_info.qp_scale, out_info.quant_info.qp_zp);
 }
 
 static void place_patch_with_overlap(cv::Mat &canvas, const cv::Mat &patch, int corner, int overlap)
